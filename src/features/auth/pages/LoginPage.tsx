@@ -1,137 +1,173 @@
-import { useState } from 'react';
-import type { SubmitEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../../context/AuthContext';
-import logoIcon from '../../../assets/LogoIcon.svg';
+import { useState, type SubmitEvent } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import logoIcon from '@/assets/LogoIcon.svg';
+import { Icon } from '@/components/common/Icon';
+import { Spinner } from '@/components/common/Spinner';
+import { Alert } from '@/components/feedback/states';
+import { useAuth } from '@/context/AuthContext';
+import { ApiError } from '@/services/errors';
+import { esAdministrador } from '../types';
+
+interface EstadoNavegacion {
+  from?: string;
+  /** Viene de /recuperar con la contraseña ya restablecida. */
+  restablecida?: boolean;
+}
+
+function mensajeLogin(error: ApiError): string {
+  if (error.status === 401) return 'Correo electrónico o contraseña incorrectos.';
+  if (error.status === 429) {
+    const minutos = error.retryAfterSeconds ? Math.ceil(error.retryAfterSeconds / 60) : null;
+    return minutos
+      ? `Demasiados intentos fallidos. Intentá de nuevo en ${minutos} ${minutos === 1 ? 'minuto' : 'minutos'}.`
+      : 'Demasiados intentos fallidos. Esperá unos minutos antes de volver a intentar.';
+  }
+  return error.message;
+}
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(false);
-  const [error, setError] = useState('');
+  const [recordar, setRecordar] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, cuenta, motivoSalida } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const estado = location.state as EstadoNavegacion | null;
+  const destino = estado?.from ?? '/dashboard';
 
-  const handleSubmit = async (e: SubmitEvent) => {
+  if (cuenta && esAdministrador(cuenta)) return <Navigate to={destino} replace />;
+
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setError('');
+    if (loading) return;
+    setError(null);
     setLoading(true);
     try {
-      await login(email, password);
-      navigate('/autos');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al iniciar sesión');
+      await login(email, password, recordar);
+      navigate(destino, { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err : new ApiError({ message: 'No se pudo iniciar sesión.', status: null }));
+      setPassword('');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-surface font-body">
-      <div className="absolute inset-0 z-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-surface/90 to-[#e2e2e2]/95" />
-      </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-surface font-body">
+      <div className="absolute inset-0 bg-gradient-to-br from-surface via-surface to-surface-container-highest" aria-hidden="true" />
 
-      <main className="relative z-10 w-full max-w-md px-6">
-        <div className="bg-surface-container-lowest rounded-xl shadow-[0px_8px_16px_rgba(0,0,0,0.1)] border border-outline-variant p-8 flex flex-col items-center">
-          <div className="mb-8 w-20 h-20 rounded-xl overflow-hidden flex items-center justify-center bg-transparent">
-            <img src={logoIcon} alt="Logo Remisería LH" className="w-full h-full object-contain" />
+      <main className="relative z-10 w-full max-w-md px-4 py-8 sm:px-6">
+        <div className="flex flex-col items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-[0px_8px_16px_rgba(0,0,0,0.1)] sm:p-8">
+          <div className="mb-6 flex h-20 w-20 items-center justify-center">
+            <img src={logoIcon} alt="Logo Remisería LH" className="h-full w-full object-contain" />
           </div>
 
-          <div className="text-center mb-8 w-full">
-            <h1 className="text-xl font-bold text-on-surface mb-2">Panel de Control</h1>
+          <div className="mb-6 w-full text-center">
+            <h1 className="mb-2 text-xl font-bold text-on-surface">Panel de Control</h1>
             <p className="text-sm text-on-surface-variant">Acceso exclusivo para personal autorizado</p>
           </div>
 
-          {error && (
-            <div className="w-full mb-4 bg-red-50 text-red-600 border border-red-200 rounded px-4 py-2 text-sm">
-              {error}
-            </div>
-          )}
+          {estado?.restablecida && !error ? (
+            <Alert tipo="exito" className="mb-4 w-full">
+              Contraseña restablecida. Ingresá con la nueva.
+            </Alert>
+          ) : null}
+          {motivoSalida === 'sesion_vencida' && !error ? (
+            <Alert tipo="advertencia" className="mb-4 w-full">
+              Tu sesión venció o se inició en otro dispositivo. Volvé a ingresar.
+            </Alert>
+          ) : null}
+          {motivoSalida === 'sin_permiso' && !error ? (
+            <Alert tipo="error" className="mb-4 w-full">
+              La cuenta guardada no tiene permisos de administrador.
+            </Alert>
+          ) : null}
+          {error ? (
+            <Alert tipo="error" className="mb-4 w-full">
+              {mensajeLogin(error)}
+            </Alert>
+          ) : null}
 
-          <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4" noValidate={false}>
             <div className="flex flex-col gap-1">
-              <label htmlFor="email" className="text-sm text-on-surface-variant font-semibold">
+              <label htmlFor="email" className="text-sm font-semibold text-on-surface-variant">
                 Correo electrónico
               </label>
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/70 text-lg">
-                  mail
-                </span>
+                <Icon name="mail" className="absolute left-3 top-1/2 -translate-y-1/2 text-lg text-on-surface-variant/70" />
                 <input
                   id="email"
                   type="email"
+                  autoComplete="username"
                   placeholder="admin@remiserialh.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full pl-10 pr-4 py-2 bg-surface border border-outline-variant rounded focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 text-on-surface transition-all"
+                  className="w-full rounded border border-outline-variant bg-surface py-2 pl-10 pr-4 text-on-surface transition-all focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-container/20"
                 />
               </div>
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="password" className="text-sm text-on-surface-variant font-semibold">
+              <label htmlFor="password" className="text-sm font-semibold text-on-surface-variant">
                 Contraseña
               </label>
               <div className="relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/70 text-lg">
-                  lock
-                </span>
+                <Icon name="lock" className="absolute left-3 top-1/2 -translate-y-1/2 text-lg text-on-surface-variant/70" />
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full pl-10 pr-10 py-2 bg-surface border border-outline-variant rounded focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/20 text-on-surface transition-all"
+                  className="w-full rounded border border-outline-variant bg-surface py-2 pl-10 pr-10 text-on-surface transition-all focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-container/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary-container transition-colors focus:outline-none"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant transition-colors hover:text-primary-container focus:outline-none"
                 >
-                  <span className="material-symbols-outlined text-lg">
-                    {showPassword ? 'visibility_off' : 'visibility'}
-                  </span>
+                  <Icon name={showPassword ? 'visibility_off' : 'visibility'} className="text-lg" />
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center justify-between mt-1 mb-1">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="rounded border-outline-variant text-primary-container focus:ring-primary-container/50 bg-surface w-4 h-4 cursor-pointer"
-                />
-                <span className="text-sm text-on-surface-variant group-hover:text-on-surface transition-colors">
-                  Recordarme
-                </span>
-              </label>
-              <a href="#" className="text-sm text-primary-container hover:text-primary transition-colors font-semibold">
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
+            <label className="group mt-1 flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={recordar}
+                onChange={(e) => setRecordar(e.target.checked)}
+                className="h-4 w-4 cursor-pointer rounded border-outline-variant accent-primary-container"
+              />
+              <span className="text-sm text-on-surface-variant transition-colors group-hover:text-on-surface">
+                Mantener la sesión iniciada en este equipo
+              </span>
+            </label>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 bg-primary-container text-on-primary font-bold rounded hover:bg-primary focus:outline-none focus:ring-4 focus:ring-primary-container/30 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded bg-primary-container px-4 py-3 font-bold text-on-primary transition-all hover:bg-primary focus:outline-none focus:ring-4 focus:ring-primary-container/30 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Ingresando...' : 'Iniciar sesión'}
-              {!loading && <span className="material-symbols-outlined text-sm font-bold">arrow_forward</span>}
+              {loading ? <Spinner className="h-4 w-4" /> : null}
+              {loading ? 'Ingresando…' : 'Iniciar sesión'}
+              {!loading ? <Icon name="arrow_forward" className="text-sm font-bold" /> : null}
             </button>
           </form>
 
-          <div className="mt-8 text-center w-full border-t border-outline-variant/30 pt-4">
-            <p className="text-sm text-on-surface-variant/70">
-              © {new Date().getFullYear()} Remisería LH. Todos los derechos reservados.
-            </p>
+          <Link to="/recuperar" className="mt-6 text-center text-sm font-semibold text-primary hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+
+          <div className="mt-6 w-full border-t border-outline-variant/30 pt-4 text-center">
+            <p className="text-sm text-on-surface-variant/70">© {new Date().getFullYear()} Remisería LH. Todos los derechos reservados.</p>
           </div>
         </div>
       </main>
