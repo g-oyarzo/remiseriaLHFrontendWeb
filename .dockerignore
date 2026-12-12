@@ -3,3 +3,7 @@ build
 .dockerignore
 Dockerfile
 .git
+.env
+.env.*
+!.env.example
+dist

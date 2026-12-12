@@ -1,17 +1,20 @@
-import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { FullScreenLoader } from '@/components/common/Spinner';
+import { useAuth } from '@/context/AuthContext';
+import { esAdministrador } from '@/features/auth/types';
 
+/**
+ * Solo administradores. El backend vuelve a verificar el rol en cada pedido
+ * (middleware role:administrador); esto evita mostrar el panel a otros roles.
+ */
 export function ProtectedRoute() {
   const { cuenta, isLoading } = useAuth();
+  const location = useLocation();
 
-  if (isLoading) return <div>Cargando...</div>;
-  if (!cuenta) return <Navigate to="/login" replace />;
+  if (isLoading) return <FullScreenLoader label="Verificando sesión…" />;
 
-  // Normalizamos el rol a minúsculas para evitar errores por mayúsculas/minúsculas
-  const rolNormalizado = cuenta.rol?.toLowerCase();
-  
-  if (rolNormalizado !== 'administrador' && rolNormalizado !== 'admin') {
-    return <Navigate to="/login" replace />;
+  if (!cuenta || !esAdministrador(cuenta)) {
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
 
   return <Outlet />;

@@ -63,26 +63,61 @@
   --color-on-background: #1a1c1c;
 
   /* Tipografía */
-  --font-body: "Hanken Grotesk", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   /* Bordes redondeados */
   --radius-sm: 0.125rem;
-  --radius-DEFAULT: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
 
   /* Espaciado propio del sistema */
-  --spacing-unit: 4px;
-  --spacing-container-padding: 24px;
-  --spacing-gutter: 16px;
   --spacing-sidebar-width: 260px;
-  --spacing-stack-sm: 8px;
-  --spacing-stack-md: 16px;
-  --spacing-stack-lg: 32px;
 }
-html, body {
+
+@keyframes barra {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+html,
+body {
   overscroll-behavior-y: none;
-  background-color: #f3f4f6; /* O el color de tu fondo actual (ej. bg-surface) */
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Marcadores del mapa (Leaflet divIcon) */
+.mapa-pin {
+  display: flex;
+  height: 34px;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  color: #ffffff;
+}
+.mapa-pin .material-symbols-outlined {
+  font-size: 19px;
+}
+.mapa-pin--libre { background: #cc0000; }
+.mapa-pin--viaje { background: #1d4ed8; }
+.mapa-pin--origen { background: #047857; }
+.mapa-pin--destino { background: #9e0000; }
+
+.leaflet-container {
+  font-family: var(--font-body);
 }
