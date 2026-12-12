@@ -27,3 +27,7 @@ dist-ssr
 .env
 .env.*
 !.env.example
+# Firebase Hosting (caché local del deploy y logs)
+.firebase/
+.firebaserc
+firebase-debug.log*
